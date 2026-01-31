@@ -1,7 +1,9 @@
 const display = document.getElementById('display');
 const buttons = document.querySelectorAll('.btn');
 
-let currentInput = "";
+let currentInput = ""
+// Tracks if we just finished a calculation
+let calculationDone = false
 
 // Helper to update the screen
 function updateDisplay(value) {
@@ -14,6 +16,11 @@ buttons.forEach(button => {
         
         // 1. Handle Numbers and Dots
         if (button.classList.contains('num')) {
+            // clear screen for new number after calculation
+            if (calculationDone) {
+                currentInput = ""; 
+                calculationDone = false;
+            }
             // Prevent multiple dots
             if (button.innerText === '.' && currentInput.includes('.')) return;
             
@@ -23,6 +30,10 @@ buttons.forEach(button => {
 
         // 2. Handle Operators
         if (button.classList.contains('operator')) {
+            // If we just calculated, keep the result, but turn off the flag
+            if (calculationDone) {
+                calculationDone = false; 
+            }
             // Get the operator symbol from the data-op attribute (e.g., *, /)
             const operator = button.getAttribute('data-op');
             
@@ -31,7 +42,7 @@ buttons.forEach(button => {
             
             // Prevent double operators
             const lastChar = currentInput.slice(-1);
-            if ("+-*/%".includes(lastChar)) {
+            if ("+-*/%^".includes(lastChar)) {
                 return; 
             }
 
@@ -43,11 +54,14 @@ buttons.forEach(button => {
         if (button.classList.contains('equals')) {
             try {
                 if (currentInput === "") return;
+                // Replace ^ with ** for exponentiation
+                let expression = currentInput.replace(/\^/g, '**');
                 
-                let result = eval(currentInput); 
+                let result = eval(expression); 
                 
                 updateDisplay(result);
                 currentInput = result.toString(); // Store result for next operation
+                calculationDone = true; // Flag to indicate calculation is done
             } 
             catch (error) {
                 updateDisplay("Error");
@@ -57,6 +71,13 @@ buttons.forEach(button => {
 
         // 4. Handle Backspace
         if (button.classList.contains('backspace') || button.id === 'backspace-btn') {
+            // NEW: If backspace is hit after calculation, clear everything
+            if (calculationDone) {
+                currentInput = "";
+                calculationDone = false;
+                updateDisplay("");
+                return;
+            }
             currentInput = currentInput.slice(0, -1);
             updateDisplay(currentInput);
         }
@@ -69,12 +90,18 @@ document.addEventListener('keydown', (event) => {
 
     // Numbers
     if (/[0-9]/.test(key)) {
+        // Keyboard support for the flag
+        if (calculationDone) {
+            currentInput = "";
+            calculationDone = false;
+        }
         currentInput += key;
         updateDisplay(currentInput);
     }
     
     // Operators
-    if (['+', '-', '*', '/', '%'].includes(key)) {
+    if (['+', '-', '*', '/', '%', '^'].includes(key)) {
+        if (calculationDone) calculationDone = false
         currentInput += key;
         updateDisplay(currentInput);
     }
@@ -82,9 +109,11 @@ document.addEventListener('keydown', (event) => {
     // Enter for Equals
     if (key === 'Enter') {
         try {
-            let result = eval(currentInput);
+            let expression = currentInput.replace(/\^/g, '**');
+            let result = eval(expression);
             updateDisplay(result);
             currentInput = result.toString();
+            calculationDone = true
         } 
         catch {
             updateDisplay("Error");
@@ -93,13 +122,21 @@ document.addEventListener('keydown', (event) => {
 
     // Backspace
     if (key === 'Backspace') {
-        currentInput = currentInput.slice(0, -1);
-        updateDisplay(currentInput);
+        // If backspace is hit after calculation, clear everything
+        if (calculationDone) {
+            currentInput = "";
+            calculationDone = false;
+            updateDisplay("");
+        } else {
+            currentInput = currentInput.slice(0, -1);
+            updateDisplay(currentInput);
+        }
     }
 
     // Escape for "C" (Clear All)
     if (key === 'Escape') {
         currentInput = "";
         updateDisplay("");
+        calculationDone = false
     }
-});
+})
